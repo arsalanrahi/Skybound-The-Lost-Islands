@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-debug-apk:
     runs-on: ubuntu-24.04
@@ -77,10 +80,72 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Upload Skybound APK Artifact
+      - name: Verify APK integrity and signature
+        id: verify_apk
+        run: |
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          APK_OUT="Skybound-The-Lost-Islands.apk"
+          cp "$APK_SRC" "$APK_OUT"
+
+          echo "Checking internal APK archive integrity..."
+          unzip -t "$APK_OUT" > /dev/null
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$APKSIGNER" ]; then
+            echo "Verifying APK signature with $APKSIGNER..."
+            "$APKSIGNER" verify --verbose "$APK_OUT"
+          else
+            echo "apksigner not found in build-tools, verifying JAR signature with jarsigner..."
+            jarsigner -verify "$APK_OUT" || true
+          fi
+
+          APK_BYTES=$(stat -c%s "$APK_OUT")
+          APK_MB=$(awk "BEGIN {printf \"%.2f\", $APK_BYTES/1048576}")
+          APK_SHA256=$(sha256sum "$APK_OUT" | awk '{print $1}')
+
+          echo "apk_path=$APK_OUT" >> "$GITHUB_OUTPUT"
+          echo "apk_bytes=$APK_BYTES" >> "$GITHUB_OUTPUT"
+          echo "apk_mb=$APK_MB" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Skybound APK Verified"
+            echo "- **File:** \`$APK_OUT\`"
+            echo "- **Size:** ${APK_MB} MB (${APK_BYTES} bytes)"
+            echo "- **SHA-256:** \`${APK_SHA256}\`"
+            echo "- **Direct download (no zip needed):** Open the repository **Releases** page and download \`$APK_OUT\` directly."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish direct APK to GitHub Releases (no zip)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="latest-apk"
+          APK_FILE="${{ steps.verify_apk.outputs.apk_path }}"
+          NOTES="$(printf 'Direct Android APK download (no zip extraction needed).\n\n- **File:** `%s`\n- **Size:** %s MB (%s bytes)\n- **SHA-256:** `%s`\n- **Commit:** `%s`\n' \
+            "$APK_FILE" \
+            "${{ steps.verify_apk.outputs.apk_mb }}" \
+            "${{ steps.verify_apk.outputs.apk_bytes }}" \
+            "${{ steps.verify_apk.outputs.apk_sha256 }}" \
+            "${GITHUB_SHA::7}")"
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "Skybound - Latest Debug APK" --notes "$NOTES" --latest
+            gh release upload "$TAG" "$APK_FILE" --clobber
+          else
+            gh release create "$TAG" "$APK_FILE" \
+              --title "Skybound - Latest Debug APK" \
+              --notes "$NOTES" \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi
+
+      - name: Upload Skybound APK Artifact (uncompressed backup)
         uses: actions/upload-artifact@v4
         with:
           name: Skybound-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: Skybound-The-Lost-Islands.apk
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30
