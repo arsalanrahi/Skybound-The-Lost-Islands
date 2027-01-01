@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Skybound – The Lost Islands</string>
+    <string name="game_full_title">Skybound – The Lost Islands</string>
+    <string name="tagline">Explore • Jump • Collect • Restore</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_pause">Pause game</string>
+    <string name="cd_move_left">Move left</string>
+    <string name="cd_move_right">Move right</string>
+    <string name="cd_jump">Jump</string>
+    <string name="cd_powerup_action">Use power-up or interact</string>
+    <string name="cd_prev_skin">Previous outfit</string>
+    <string name="cd_next_skin">Next outfit</string>
+    <string name="cd_world_locked">World locked</string>
+    <string name="cd_level_locked">Level locked</string>
+</resources>

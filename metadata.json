@@ -1,0 +1,6 @@
+{
+  "name": "Skybound – The Lost Islands",
+  "description": "2D cartoon fantasy adventure platformer across 5 floating worlds and 50 levels with power-ups, puzzles, and story progression.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
